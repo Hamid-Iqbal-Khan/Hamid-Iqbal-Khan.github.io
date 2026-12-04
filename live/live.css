@@ -139,7 +139,7 @@ textarea.input { resize: vertical; min-height: 90px; }
 .plan-item.done .n { background: var(--success-soft); color: var(--success); }
 
 /* ---------- interview workspace ---------- */
-.workspace { display: grid; grid-template-columns: 360px 1fr 330px; gap: 16px; padding: 16px 20px; max-width: 1600px; margin: 0 auto; }
+.workspace { display: grid; grid-template-columns: 380px 1fr 330px; gap: 16px; padding: 16px 20px; max-width: 1600px; margin: 0 auto; }
 .candidate-ws { display: grid; grid-template-columns: minmax(280px, 38%) 1fr; gap: 16px; padding: 16px 20px; height: calc(100vh - 58px); }
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; min-width: 0; }
 .panel.scroll { overflow: auto; }
@@ -249,3 +249,29 @@ textarea.input { resize: vertical; min-height: 90px; }
 @media (prefers-color-scheme: dark) { .tag.sql { background: #12301f; color: #86efac; } }
 @media (max-width: 900px) { .features { grid-template-columns: 1fr 1fr; } .hide-sm { display: none !important; } }
 @media (max-width: 560px) { .features { grid-template-columns: 1fr; } }
+
+/* ---------- v3: video call ---------- */
+.video-panel { display: flex; flex-direction: column; gap: 8px; }
+.v-tile { position: relative; background: #0d0e1a; border-radius: 12px; overflow: hidden; }
+.v-remote { aspect-ratio: 16 / 10; }
+.v-tile video { width: 100%; height: 100%; object-fit: cover; display: block; background: #0d0e1a; }
+.v-self { position: absolute; right: 8px; bottom: 8px; width: 30%; aspect-ratio: 4 / 3; border: 2px solid #ffffff55; box-shadow: 0 6px 18px rgba(0,0,0,.4); z-index: 2; }
+.v-self video { transform: scaleX(-1); }
+.v-overlay { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; color: #c9cbe6; font-size: 13px; font-weight: 700; text-align: center; padding: 10px; background: linear-gradient(160deg, #1d1b3d, #0d0e1a); }
+.v-overlay.small { font-size: 11px; }
+.v-overlay.hidden { display: none; }
+.v-avatar { width: 54px; height: 54px; border-radius: 50%; background: #ffffff14; display: grid; place-items: center; font-size: 26px; }
+.v-name { position: absolute; left: 8px; bottom: 8px; background: #00000080; color: #fff; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px; z-index: 1; }
+.v-name.small { left: 5px; bottom: 5px; font-size: 9.5px; padding: 2px 6px; }
+.v-badges { position: absolute; left: 8px; top: 8px; z-index: 1; }
+.v-alert { background: var(--danger); color: #fff; font-size: 11px; font-weight: 900; padding: 4px 9px; border-radius: 6px; animation: pulse 1.4s infinite; }
+.v-controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.v-btn { border: 1px solid var(--border); background: var(--surface); padding: 6px 11px; border-radius: 9px; font-size: 12px; font-weight: 800; cursor: pointer; }
+.v-btn.off { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
+.v-lock { font-size: 12px; font-weight: 800; color: var(--muted); background: var(--surface-2); padding: 6px 11px; border-radius: 9px; }
+.v-tap { position: absolute; inset: auto 8px 8px auto; z-index: 3; border: 0; background: var(--primary); color: #fff; font-weight: 800; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+.lobby-cam { display: grid; grid-template-columns: 240px 1fr; gap: 16px; align-items: center; }
+.lobby-preview { aspect-ratio: 4 / 3; }
+.lobby-preview video { transform: scaleX(-1); }
+.candidate-ws .video-panel .v-remote { aspect-ratio: 16 / 9; }
+@media (max-width: 760px) { .lobby-cam { grid-template-columns: 1fr; } }

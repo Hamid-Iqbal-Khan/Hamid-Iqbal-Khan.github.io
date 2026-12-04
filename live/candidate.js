@@ -9,6 +9,7 @@ import {
   $, $$, app, closeModal, debounce, duration, editor, esc, modal, now, peerOptions, randomId, requirePeer, store,
   tabs, toast, topbar, warningsText,
 } from './util.js';
+import { acquire, attach, audioTrack, cameraLive, monitorFace, replaceTracks, setOverlay, videoPanelHtml, videoTrack } from './media.js';
 import { Whiteboard } from './whiteboard.js';
 
 export function candidateRoom(roomId) {
@@ -34,6 +35,14 @@ export function candidateRoom(roomId) {
   let wasFullscreen = false;
   let resumed = false;
   let running = false;
+  // ---- video: the candidate's camera must stay on; only the microphone can be muted
+  let stream = null;
+  let call = null;
+  let micOn = true;
+  let remoteCam = true;
+  let stopFace = null;
+  let camWatch = 0;
+  let camOffReported = false;
   const messages = [];
   const send = msg => conn?.open && conn.send(msg);
   const fsSupported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
@@ -105,6 +114,7 @@ export function candidateRoom(roomId) {
         if (!me.started) lobby(msg.name);
         return;
       case 'welcome':
+        startCall();
         rules = { ...rules, ...msg.rules };
         me.violations = Math.max(me.violations, msg.violations || 0);
         save();
@@ -117,6 +127,13 @@ export function candidateRoom(roomId) {
         if (msg.lang && !me.langs[msg.index]) me.langs[msg.index] = msg.lang;
         renderQuestion(true);
         return;
+      case 'media':
+        remoteCam = !!msg.cam;
+        if ($('#v-remote')?.srcObject || !remoteCam) setOverlay('remote', remoteCam ? null : "The interviewer's camera is off");
+        return;
+      case 'recall':
+        startCall();
+        return;
       case 'wb':
         if (!msg.op) return;
         applyBoardItems(msg.op);
@@ -128,6 +145,7 @@ export function candidateRoom(roomId) {
         toast(`Interviewer: ${String(msg.text).slice(0, 160)}`, 6000);
         return;
       case 'end':
+        stopMedia();
         if (msg.terminated) { me.terminated = true; saveNow(); disarm(); return showTerminated(me.terminatedReason); }
         me.ended = true;
         saveNow();
@@ -146,6 +164,84 @@ export function candidateRoom(roomId) {
   }
 
   // ---- lobby
+  async function ensureCamera(force = false) {
+    if (!force && cameraLive(stream)) return { ok: true };
+    const r = await acquire();
+    if (!r.stream) return { ok: false, error: r.error };
+    stream?.getTracks().forEach(t => t.stop());
+    stream = r.stream;
+    const a = audioTrack(stream);
+    if (a) a.enabled = micOn;
+    videoTrack(stream)?.addEventListener('ended', () => cameraOff('the camera was disconnected or camera permission was removed'));
+    return { ok: true, noMic: r.noMic };
+  }
+  function startCall() {
+    if (!stream || !peer || !conn?.open || me.terminated || me.ended) return;
+    call?.close();
+    const c = peer.call(roomId, stream);
+    call = c;
+    c.on('stream', remote => { attach($('#v-remote'), remote); setOverlay('remote', remoteCam ? null : "The interviewer's camera is off"); });
+    c.on('close', () => { if (call === c) setOverlay('remote', 'Interviewer video disconnected'); });
+    send({ t: 'camera', on: cameraLive(stream) });
+  }
+  function stopMedia() {
+    stopFace?.();
+    clearInterval(camWatch);
+    call?.close();
+    stream?.getTracks().forEach(t => t.stop());
+  }
+  function cameraOff(reason) {
+    if (!me.started || me.terminated || me.ended || $('#modal-root .modal')) return;
+    if (!camOffReported) {
+      camOffReported = true;
+      send({ t: 'camera', on: false, reason });
+    }
+    const m = modal(`<div class="big-icon">📷</div><h2>Your camera is off</h2>
+      <p>This interview requires your camera for its whole length. Turn it back on to continue; the interviewer has been notified.</p>
+      <p class="banner bad hidden" id="m-camerr" style="text-align:left"></p>
+      <button class="btn primary big" id="m-cam">Turn camera back on</button>`, 'bad');
+    $('#m-cam', m).onclick = async () => {
+      const r = await ensureCamera(true);
+      if (!r.ok) { $('#m-camerr', m).textContent = r.error; $('#m-camerr', m).classList.remove('hidden'); return; }
+      attach($('#v-local'), stream, { muted: true });
+      if (call) replaceTracks(call, stream); else startCall();
+      camOffReported = false;
+      send({ t: 'camera', on: true });
+      closeModal();
+      await enterFullscreen();
+    };
+  }
+  function renderMic() {
+    const b = $('#v-mic');
+    if (!b) return;
+    b.textContent = micOn ? '🎙 Mic on' : '🔇 Mic off';
+    b.classList.toggle('off', !micOn);
+    b.setAttribute('aria-pressed', String(micOn));
+  }
+  function startVideoPanel() {
+    attach($('#v-local'), stream, { muted: true });
+    setOverlay('local', cameraLive(stream) ? null : 'Camera off');
+    setOverlay('remote', 'Connecting to the interviewer…');
+    renderMic();
+    $('#v-mic').onclick = () => {
+      micOn = !micOn;
+      const a = audioTrack(stream);
+      if (a) a.enabled = micOn;
+      renderMic();
+      send({ t: 'mic', on: micOn });
+    };
+    clearInterval(camWatch);
+    camWatch = setInterval(() => { if (!cameraLive(stream)) cameraOff('the camera stopped sending video'); }, 2000);
+    stopFace?.();
+    stopFace = monitorFace($('#v-local'), (state, count) => {
+      send({ t: 'face', state, count });
+      const el = $('#c-facewarn');
+      if (!el) return;
+      el.classList.toggle('hidden', state !== 'none' && state !== 'multiple');
+      el.textContent = state === 'none' ? "We can't see your face. Please stay in front of the camera." : 'More than one face is visible. Only you should be on camera.';
+    });
+  }
+
   function lobby(suggestedName) {
     app().innerHTML = topbar(`<span id="c-conn" class="pill ok"><span class="dot live"></span>Connected</span>`) + `
       <main class="page narrow">
@@ -162,15 +258,40 @@ export function candidateRoom(roomId) {
             ${rules.blockPaste ? '<li>Pasting into the editor and notes is disabled. Type your answers.</li>' : ''}
             <li>Reloading the page does not reset your warnings. Everything is reported to the interviewer.</li>
           </ul>
+          <div class="lobby-cam">
+            <div class="v-tile lobby-preview"><video id="c-preview" autoplay playsinline muted></video>
+              <div class="v-overlay" id="v-prev-ov"><div class="v-avatar">📷</div><div id="v-prev-msg">Camera off</div></div></div>
+            <div>
+              <b>Camera and microphone</b>
+              <p class="faint" style="margin:4px 0 10px">This interview is a video call. Your camera stays on for the whole interview and cannot be turned off; you can mute your microphone.</p>
+              <button id="c-cam-on" class="btn">Turn on camera and microphone</button>
+              <p id="c-cam-err" class="banner bad hidden" style="margin-top:10px"></p>
+            </div>
+          </div>
           <label class="check"><input id="c-agree" type="checkbox" /> <span>I understand the rules and I'm ready to start.</span></label>
           <button id="c-start" class="btn primary big" disabled>${rules.fullscreen && fsSupported ? 'Enter full screen and start' : 'Start the interview'}</button>
         </div>
       </main>`;
-    const check = () => ($('#c-start').disabled = !$('#c-agree').checked || !$('#c-name').value.trim());
+    const check = () => ($('#c-start').disabled = !$('#c-agree').checked || !$('#c-name').value.trim() || !cameraLive(stream));
     $('#c-agree').onchange = check;
     $('#c-name').oninput = check;
+    const camOn = async () => {
+      $('#c-cam-on').disabled = true;
+      const r = await ensureCamera();
+      $('#c-cam-on').disabled = false;
+      $('#c-cam-err').classList.toggle('hidden', r.ok);
+      if (!r.ok) { $('#c-cam-err').textContent = r.error; check(); return; }
+      attach($('#c-preview'), stream, { muted: true });
+      $('#v-prev-ov').classList.add('hidden');
+      $('#c-cam-on').textContent = r.noMic ? '✓ Camera on (no microphone found)' : '✓ Camera and microphone on';
+      $('#c-cam-on').disabled = true;
+      check();
+    };
+    $('#c-cam-on').onclick = camOn;
+    camOn();
     check();
     $('#c-start').onclick = async () => {
+      if (!cameraLive(stream)) return toast('Turn on your camera to start.');
       me.name = $('#c-name').value.trim().slice(0, 80);
       me.started = true;
       saveNow();
@@ -186,7 +307,9 @@ export function candidateRoom(roomId) {
       topbar(`<span class="pill dark hide-sm">${esc(title)}</span><span id="c-deadline" class="pill hidden"></span><span id="c-integrity" class="pill"></span><span id="c-conn" class="pill ok"><span class="dot live"></span>Connected</span>`) +
       `<main class="candidate-ws">
         <section class="panel scroll">
-          <div class="eyebrow" id="c-qlabel">Waiting</div>
+          ${videoPanelHtml({ remoteLabel: 'Interviewer', canToggleCamera: false, canToggleMic: true })}
+          <div id="c-facewarn" class="banner warn hidden" style="margin:8px 0 0"></div>
+          <div class="eyebrow" id="c-qlabel" style="margin-top:14px">Waiting</div>
           <div class="question-title" id="c-qtitle">Your interviewer will send the first question in a moment.</div>
           <div class="prompt" id="c-prompt"></div>
           <div id="c-schema" class="hidden"><h3 style="margin-top:14px">Sample database</h3><pre class="schema" id="c-schematext"></pre></div>
@@ -272,6 +395,9 @@ export function candidateRoom(roomId) {
     if (current) renderQuestion(false);
     setInterval(renderDeadline, 1000);
     arm();
+    // After a reload the camera starts again without a new prompt (permission is remembered)
+    if (cameraLive(stream)) startVideoPanel();
+    else ensureCamera().then(r => { startVideoPanel(); if (r.ok) startCall(); else cameraOff('the camera could not start after a reload'); });
   }
 
   const fixedLang = () => current?.q.language || null;
@@ -404,6 +530,7 @@ export function candidateRoom(roomId) {
     saveNow();
     disarm();
     send({ t: 'event', text: "Interview ended automatically on the candidate's screen", level: 'bad' });
+    stopMedia();
     closeModal();
     exitFullscreen();
     showTerminated(reason);

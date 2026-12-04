@@ -6,6 +6,7 @@ import {
   $, $$, app, clock, closeModal, debounce, duration, editor, esc, inviteUrl, md, modal, now, peerOptions, randomId,
   requirePeer, store, tabs, toast, topbar,
 } from './util.js';
+import { acquire, attach, audioTrack, setOverlay, videoPanelHtml, videoTrack } from './media.js';
 import { Whiteboard } from './whiteboard.js';
 
 // ---------------------------------------------------------------- question bank
@@ -194,7 +195,12 @@ export function hostConsole(id) {
   Object.assign(s, { langs: {}, runs: {}, history: {}, deadlines: {}, whiteboard: [], candidateNotes: '', scorecard: { rubric: {}, recommendation: null, summary: '' }, ...s });
   if (!requirePeer()) return;
   let conn = null;
-  let live = { visible: true, focused: true, fullscreen: null, typing: 0 };
+  let live = { visible: true, focused: true, fullscreen: null, typing: 0, camera: null, face: null, mic: null };
+  // ---- video: the interviewer may turn camera and microphone off; the candidate's camera is always on
+  let localStream = null;
+  let mediaCall = null;
+  let camOn = true;
+  let micOn = true;
   const save = debounce(() => store.set(key, s), 300);
   const saveNow = () => store.set(key, s);
   const log = (text, level = '') => { s.events.push({ at: now(), text, level }); save(); renderLog(); };
@@ -216,6 +222,9 @@ export function hostConsole(id) {
       <button id="h-end" class="btn small danger">End interview</button>`) +
     `<main class="workspace">
       <section class="stack">
+        <div class="panel" style="padding:10px">
+          ${videoPanelHtml({ remoteLabel: esc(s.candidateName || 'Candidate'), canToggleCamera: true, canToggleMic: true })}
+        </div>
         <div class="panel">
           <div class="eyebrow">Invite the candidate</div>
           <h3>${esc(s.title)}</h3>
@@ -263,6 +272,8 @@ export function hostConsole(id) {
             <div class="stat"><div class="v" id="h-paste">0</div><div class="l">Paste attempts</div></div>
             <div class="stat"><div class="v" id="h-focus">–</div><div class="l">On the interview screen</div></div>
             <div class="stat"><div class="v" id="h-fs">–</div><div class="l">Full screen</div></div>
+            <div class="stat"><div class="v" id="h-cam">–</div><div class="l">Candidate camera</div></div>
+            <div class="stat"><div class="v" id="h-face">–</div><div class="l">Face in view</div></div>
           </div>
           <h3 style="margin-top:14px">Timeline</h3>
           <div class="log" id="h-log"></div>
@@ -315,6 +326,14 @@ export function hostConsole(id) {
     $('#h-focus').textContent = s.status !== 'live' || !online ? '–' : here ? '✓ Yes' : '✗ Away';
     $('#h-focus').style.color = s.status === 'live' && online ? (here ? 'var(--success)' : 'var(--danger)') : '';
     $('#h-fs').textContent = !s.rules.fullscreen ? 'Not required' : live.fullscreen === null || !online ? '–' : live.fullscreen ? '✓ On' : '✗ Off';
+    const camText = !online || live.camera === null ? '–' : live.camera ? '✓ On' : '✗ Off';
+    $('#h-cam').textContent = camText;
+    $('#h-cam').style.color = online && live.camera === false ? 'var(--danger)' : online && live.camera ? 'var(--success)' : '';
+    const faceText = { ok: '✓ Yes', none: '✗ No face', multiple: '⚠ 2+ faces', unavailable: 'n/a' }[live.face] || '–';
+    $('#h-face').textContent = online ? faceText : '–';
+    $('#h-face').style.color = !online ? '' : live.face === 'ok' ? 'var(--success)' : live.face === 'none' || live.face === 'multiple' ? 'var(--danger)' : '';
+    $('#v-badges').innerHTML = online && live.face && live.face !== 'ok' && live.face !== 'unavailable'
+      ? `<span class="v-alert">${live.face === 'none' ? 'No face in view' : 'More than one face'}</span>` : online && live.camera === false ? '<span class="v-alert">Camera off</span>' : '';
     const left = W() + 1 - s.violations;
     $('#h-banner').innerHTML =
       s.status === 'terminated'
@@ -430,15 +449,67 @@ export function hostConsole(id) {
     s.endReason = reason;
     saveNow();
     send({ t: 'end', reason });
+    setTimeout(() => mediaCall?.close(), 600);
     log('Interviewer ended the interview');
     renderPlan();
   }
+
+  async function startCamera() {
+    const { stream, error, noMic } = await acquire();
+    if (!stream) {
+      setOverlay('local', 'Camera blocked');
+      $('#v-retry').classList.remove('hidden');
+      $('#v-note').textContent = error;
+      return false;
+    }
+    localStream = stream;
+    $('#v-retry').classList.add('hidden');
+    $('#v-note').textContent = noMic ? 'No microphone: the candidate will not hear you.' : '';
+    applyLocal();
+    attach($('#v-local'), stream, { muted: true });
+    return true;
+  }
+  function applyLocal() {
+    const v = videoTrack(localStream), a = audioTrack(localStream);
+    if (v) v.enabled = camOn;
+    if (a) a.enabled = micOn;
+    setOverlay('local', !localStream ? 'Camera off' : camOn ? null : 'Camera off');
+    $('#v-cam').textContent = camOn ? '📷 Camera on' : '📷 Camera off';
+    $('#v-cam').classList.toggle('off', !camOn);
+    $('#v-cam').setAttribute('aria-pressed', String(camOn));
+    $('#v-mic').textContent = micOn ? '🎙 Mic on' : '🔇 Mic off';
+    $('#v-mic').classList.toggle('off', !micOn);
+    $('#v-mic').setAttribute('aria-pressed', String(micOn));
+    send({ t: 'media', cam: camOn && !!videoTrack(localStream), mic: micOn && !!audioTrack(localStream) });
+  }
+  function onCall(call) {
+    // Only the current candidate may call
+    if (!conn || call.peer !== conn.peer) return call.close();
+    mediaCall?.close();
+    mediaCall = call;
+    call.answer(localStream || undefined);
+    call.on('stream', remote => {
+      attach($('#v-remote'), remote);
+      setOverlay('remote', null);
+    });
+    call.on('close', () => { if (mediaCall === call) { mediaCall = null; setOverlay('remote', 'Candidate video disconnected'); } });
+  }
+  $('#v-cam').onclick = async () => {
+    if (!localStream) { if (await startCamera()) send({ t: 'recall' }); return; }
+    camOn = !camOn;
+    applyLocal();
+  };
+  $('#v-mic').onclick = () => { micOn = !micOn; applyLocal(); };
+  $('#v-retry').onclick = async () => { if (await startCamera()) send({ t: 'recall' }); };
+  setOverlay('remote', 'The candidate\'s video appears here when they join');
 
   function onConnection(c) {
     c.on('data', msg => handle(c, msg));
     c.on('close', () => {
       if (c !== conn) return;
       conn = null;
+      live.camera = live.face = null;
+      setOverlay('remote', 'Candidate disconnected');
       if (s.status === 'live') log('Candidate disconnected (closed or lost the page)', 'warn');
       renderStatus();
     });
@@ -471,6 +542,8 @@ export function hostConsole(id) {
       saveNow();
       log(rejoin ? `${s.candidateName} reconnected` : `${s.candidateName} joined and started the interview`, 'good');
       c.send({ t: 'welcome', violations: s.violations, rules: s.rules, whiteboard: s.whiteboard });
+      c.send({ t: 'media', cam: camOn && !!videoTrack(localStream), mic: micOn && !!audioTrack(localStream) });
+      setOverlay('remote', 'Connecting video…');
       if (s.current >= 0) c.send(questionMsg(s.current));
       renderStatus();
       return;
@@ -520,6 +593,26 @@ export function hostConsole(id) {
         live = { ...live, visible: !!msg.visible, focused: !!msg.focused, fullscreen: msg.fullscreen };
         renderStatus();
         break;
+      case 'camera': {
+        const on = !!msg.on;
+        if (live.camera !== null && live.camera !== on) log(on ? 'Candidate camera is back on' : `Candidate camera turned off: ${String(msg.reason || 'unknown reason').slice(0, 120)}`, on ? 'good' : 'bad');
+        live.camera = on;
+        setOverlay('remote', on ? null : 'Candidate camera is off');
+        renderStatus();
+        break;
+      }
+      case 'face': {
+        const st = String(msg.state);
+        if (live.face !== st && (st === 'none' || st === 'multiple')) log(st === 'none' ? 'No face visible on the candidate camera' : `${Number(msg.count) || 2} faces visible on the candidate camera`, 'bad');
+        else if (live.face && live.face !== 'ok' && live.face !== 'unavailable' && st === 'ok') log('Candidate face back in view', 'good');
+        live.face = st;
+        renderStatus();
+        break;
+      }
+      case 'mic':
+        log(msg.on ? 'Candidate unmuted the microphone' : 'Candidate muted the microphone', msg.on ? '' : 'warn');
+        live.mic = !!msg.on;
+        break;
       case 'event':
         log(String(msg.text).slice(0, 300), msg.level === 'bad' ? 'bad' : msg.level === 'warn' ? 'warn' : '');
         break;
@@ -530,6 +623,7 @@ export function hostConsole(id) {
           s.status = 'terminated';
           s.endedAt = now();
           s.endReason = `left the screen ${s.violations} times (last: ${msg.reason})`;
+          setTimeout(() => mediaCall?.close(), 600);
           saveNow();
           renderPlan();
         }
@@ -555,6 +649,7 @@ export function hostConsole(id) {
     peer = new window.Peer(id, peerOptions());
     peer.on('open', () => renderStatus());
     peer.on('connection', onConnection);
+    peer.on('call', onCall);
     peer.on('error', err => {
       if (err.type === 'unavailable-id' && attempt < 10) {
         peer.destroy();
@@ -599,6 +694,7 @@ export function hostConsole(id) {
     if (s.current >= 0) renderDeadline();
   }, 1000);
   window.addEventListener('beforeunload', e => { saveNow(); if (s.status === 'live') { e.preventDefault(); e.returnValue = ''; } });
+  startCamera();
   if (s.candidateNotes) $('#h-cnotes').textContent = s.candidateNotes;
 
   renderPlan();
@@ -623,7 +719,7 @@ function downloadReport(s, boardPng) {
   main{max-width:900px;margin:0 auto;padding:32px 24px 60px}
   h1{font-size:26px;margin:0 0 4px;letter-spacing:-.5px} h2{font-size:18px;margin:28px 0 10px} h3{font-size:15px;margin:18px 0 6px}
   .muted{color:#5d6280} .card{background:#fff;border:1px solid #e3e5f0;border-radius:14px;padding:16px 18px;margin-top:12px}
-  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px} .k{font-size:11px;color:#9196b0;font-weight:800;text-transform:uppercase;letter-spacing:1px} .v{font-size:18px;font-weight:900}
+  .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px} .k{font-size:11px;color:#9196b0;font-weight:800;text-transform:uppercase;letter-spacing:1px} .v{font-size:18px;font-weight:900}
   .rec{display:inline-block;padding:4px 12px;border-radius:999px;font-weight:900;background:#eeebff;color:#6b5be2}
   .bad{color:#dc2626} .warn{color:#d97706}
   pre{background:#141526;color:#e4e6f5;padding:12px 14px;border-radius:10px;overflow:auto;font:12.5px/1.55 'JetBrains Mono',ui-monospace,monospace;white-space:pre-wrap}
@@ -637,6 +733,7 @@ function downloadReport(s, boardPng) {
   <div><div class="k">Recommendation</div><div class="v"><span class="rec">${esc(rec)}</span></div></div>
   <div><div class="k">Average question score</div><div class="v">${avg ? avg + ' / 5' : '–'}</div></div>
   <div><div class="k">Screen exits</div><div class="v ${s.violations > W ? 'bad' : s.violations ? 'warn' : ''}">${s.violations}<span style="font-size:12px;font-weight:700;color:#5d6280"> · ${W} warning${W === 1 ? '' : 's'} allowed, exit ${W + 1} ends it</span></div></div>
+  <div><div class="k">Camera and face alerts</div><div class="v ${s.events.some(e => /camera turned off|No face|faces visible/.test(e.text)) ? 'warn' : ''}">${s.events.filter(e => /camera turned off/.test(e.text)).length} camera off · ${s.events.filter(e => /No face|faces visible/.test(e.text)).length} face</div></div>
   <div><div class="k">Outcome</div><div class="v" style="font-size:14px">${esc(outcome)}</div></div>
 </div>
 <h2>Scorecard</h2>
