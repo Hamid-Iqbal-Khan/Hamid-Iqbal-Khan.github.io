@@ -36,7 +36,7 @@ const kindTag = p => (p.track === 'sql' ? ['sql', 'SQL'] : p.type === 'coding' ?
 
 // ---------------------------------------------------------------- setup
 export async function hostSetup() {
-  const draft = { title: 'Senior Backend Engineer Interview', candidate: '', warnings: 2, fullscreen: true, blockPaste: true, language: 'java', allowSwitch: true, plan: [], ...store.get('ipx:draft') };
+  const draft = { title: 'Senior Backend Engineer Interview', candidate: '', warnings: 2, fullscreen: true, blockPaste: true, language: 'java', allowSwitch: true, video: 'builtin', screenShare: false, plan: [], ...store.get('ipx:draft') };
   if (draft.warnings === undefined || draft.warnings === null) draft.warnings = 2;
   const save = () => store.set('ipx:draft', draft);
   app().innerHTML =
@@ -57,6 +57,16 @@ export async function hostSetup() {
               <label class="field">Language choice
                 <select id="f-switch" class="input"><option value="1">Candidate can switch</option><option value="0">Locked to default</option></select></label>
             </div>
+          </div>
+          <div class="card stack">
+            <h2>Video</h2>
+            <label class="field">How you talk to the candidate
+              <select id="f-video" class="input">
+                <option value="builtin">Built-in video call in this room (no other app needed)</option>
+                <option value="external">We're on Teams / Zoom / Meet (camera shown in a corner here)</option>
+              </select></label>
+            <p class="faint" id="f-video-help" style="margin:0"></p>
+            <label class="check"><input id="f-screen" type="checkbox" ${draft.screenShare ? 'checked' : ''}/> <span><b>Require entire-screen share</b> to this room. You watch the candidate's whole screen in a Screen tab; if they stop sharing, they are blocked until they share again.</span></label>
           </div>
           <div class="card stack">
             <h2>Screen rules</h2>
@@ -105,6 +115,13 @@ export async function hostSetup() {
   bind('#f-warn', 'warnings', e => Number(e.target.value));
   bind('#f-fs', 'fullscreen', e => e.target.checked);
   bind('#f-paste', 'blockPaste', e => e.target.checked);
+  bind('#f-screen', 'screenShare', e => e.target.checked);
+  const videoHelp = () => ($('#f-video-help').textContent = draft.video === 'external'
+    ? 'The candidate keeps the Teams/Zoom/Meet call for sound and shares their entire screen there. This room shows their camera as a floating picture in a corner (so it appears in the shared screen) and sends you a silent copy as a backup. Their camera is still required.'
+    : 'Both of you see and hear each other here. You can turn your camera and microphone off; the candidate\'s camera is required and cannot be turned off.');
+  $('#f-video').value = draft.video;
+  $('#f-video').onchange = e => { draft.video = e.target.value; save(); videoHelp(); };
+  videoHelp();
 
   const renderPlan = () => {
     $('#plan-count').textContent = `${draft.plan.length} question${draft.plan.length === 1 ? '' : 's'}`;
@@ -160,7 +177,7 @@ export async function hostSetup() {
     const id = randomId();
     store.set('ipx:host:' + id, {
       id, title: draft.title || 'Interview', candidateName: draft.candidate, createdAt: now(),
-      rules: { warnings: draft.warnings, fullscreen: draft.fullscreen, blockPaste: draft.blockPaste, language: draft.language, allowSwitch: draft.allowSwitch },
+      rules: { warnings: draft.warnings, fullscreen: draft.fullscreen, blockPaste: draft.blockPaste, language: draft.language, allowSwitch: draft.allowSwitch, video: draft.video, screenShare: draft.screenShare },
       plan: draft.plan, current: -1, answers: {}, langs: {}, runs: {}, history: {}, deadlines: {}, scores: {}, notes: {}, done: {},
       whiteboard: [], candidateNotes: '', events: [], scorecard: { rubric: {}, recommendation: null, summary: '' },
       violations: 0, status: 'waiting', candidateKey: null, startedAt: null, endedAt: null, endReason: null,
@@ -207,6 +224,7 @@ export function hostConsole(id) {
   const send = msg => conn?.open && conn.send(msg);
   const ended = () => s.status === 'ended' || s.status === 'terminated';
   const W = () => s.rules.warnings;
+  const external = s.rules.video === 'external';
   const langOf = i => s.langs[i] || s.plan[i]?.language || (s.plan[i]?.type === 'coding' ? s.rules.language : 'text');
   const questionMsg = i => {
     const q = s.plan[i];
@@ -223,7 +241,9 @@ export function hostConsole(id) {
     `<main class="workspace">
       <section class="stack">
         <div class="panel" style="padding:10px">
-          ${videoPanelHtml({ remoteLabel: esc(s.candidateName || 'Candidate'), canToggleCamera: true, canToggleMic: true })}
+          ${external
+            ? videoPanelHtml({ remoteLabel: `${esc(s.candidateName || 'Candidate')} · camera`, canToggleCamera: false, canToggleMic: false, selfView: false, cameraLabel: false, note: 'Talk on Teams / Zoom / Meet. This is a silent copy of the candidate\'s camera.' })
+            : videoPanelHtml({ remoteLabel: esc(s.candidateName || 'Candidate'), canToggleCamera: true, canToggleMic: true })}
         </div>
         <div class="panel">
           <div class="eyebrow">Invite the candidate</div>
@@ -244,7 +264,7 @@ export function hostConsole(id) {
           <div class="row" style="justify-content:space-between"><div class="eyebrow" id="h-qlabel" style="margin:0">No question sent yet</div><span id="h-typing" class="faint"></span></div>
           <div class="question-title" id="h-qtitle">Send the first question from your plan when the candidate has joined.</div>
           <div class="tabbar">
-            <button data-tab="code" class="on">&lt;/&gt; Code</button><button data-tab="board">✏️ Whiteboard</button><button data-tab="notes">📝 Candidate notes</button><button data-tab="playback">⏯ Playback</button></div>
+            <button data-tab="code" class="on">&lt;/&gt; Code</button><button data-tab="board">✏️ Whiteboard</button><button data-tab="notes">📝 Candidate notes</button><button data-tab="playback">⏯ Playback</button>${s.rules.screenShare ? '<button data-tab="screen">🖥 Screen</button>' : ''}</div>
           <div data-pane="code">
             <div class="row" style="margin:8px 0"><span class="pill neutral" id="h-lang">–</span><span class="faint" id="h-deadline"></span></div>
             <div class="live-editor" id="h-editor"></div>
@@ -252,6 +272,8 @@ export function hostConsole(id) {
           </div>
           <div data-pane="board" class="hidden"><div class="board-host" id="h-board"></div></div>
           <div data-pane="notes" class="hidden"><pre class="notes-view" id="h-cnotes">The candidate has not written notes yet.</pre></div>
+          <div data-pane="screen" class="hidden"><div class="v-tile screen-tile"><video id="h-screen" autoplay playsinline muted></video>
+            <div class="v-overlay" id="v-screen-ov"><div class="v-avatar">🖥</div><div id="v-screen-msg">The candidate's screen appears here once they share it.</div></div></div></div>
           <div data-pane="playback" class="hidden">
             <div class="row" style="margin:8px 0"><input type="range" id="h-pb" min="0" max="0" value="0" style="flex:1" aria-label="Playback position" /><span class="faint mono" id="h-pblabel">–</span></div>
             <div class="live-editor" id="h-pbeditor"></div>
@@ -274,6 +296,7 @@ export function hostConsole(id) {
             <div class="stat"><div class="v" id="h-fs">–</div><div class="l">Full screen</div></div>
             <div class="stat"><div class="v" id="h-cam">–</div><div class="l">Candidate camera</div></div>
             <div class="stat"><div class="v" id="h-face">–</div><div class="l">Face in view</div></div>
+            ${s.rules.screenShare ? '<div class="stat"><div class="v" id="h-scr">–</div><div class="l">Screen share</div></div>' : ''}
           </div>
           <h3 style="margin-top:14px">Timeline</h3>
           <div class="log" id="h-log"></div>
@@ -331,6 +354,10 @@ export function hostConsole(id) {
     $('#h-cam').style.color = online && live.camera === false ? 'var(--danger)' : online && live.camera ? 'var(--success)' : '';
     const faceText = { ok: '✓ Yes', none: '✗ No face', multiple: '⚠ 2+ faces', unavailable: 'n/a' }[live.face] || '–';
     $('#h-face').textContent = online ? faceText : '–';
+    if ($('#h-scr')) {
+      $('#h-scr').textContent = !online || live.screen === undefined ? '–' : live.screen ? '✓ Sharing' : '✗ Stopped';
+      $('#h-scr').style.color = online && live.screen === false ? 'var(--danger)' : online && live.screen ? 'var(--success)' : '';
+    }
     $('#h-face').style.color = !online ? '' : live.face === 'ok' ? 'var(--success)' : live.face === 'none' || live.face === 'multiple' ? 'var(--danger)' : '';
     $('#v-badges').innerHTML = online && live.face && live.face !== 'ok' && live.face !== 'unavailable'
       ? `<span class="v-alert">${live.face === 'none' ? 'No face in view' : 'More than one face'}</span>` : online && live.camera === false ? '<span class="v-alert">Camera off</span>' : '';
@@ -470,6 +497,7 @@ export function hostConsole(id) {
     return true;
   }
   function applyLocal() {
+    if (external) return;
     const v = videoTrack(localStream), a = audioTrack(localStream);
     if (v) v.enabled = camOn;
     if (a) a.enabled = micOn;
@@ -482,9 +510,18 @@ export function hostConsole(id) {
     $('#v-mic').setAttribute('aria-pressed', String(micOn));
     send({ t: 'media', cam: camOn && !!videoTrack(localStream), mic: micOn && !!audioTrack(localStream) });
   }
+  let screenCall = null;
   function onCall(call) {
     // Only the current candidate may call
     if (!conn || call.peer !== conn.peer) return call.close();
+    if (call.metadata?.kind === 'screen') {
+      screenCall?.close();
+      screenCall = call;
+      call.answer();
+      call.on('stream', remote => { attach($('#h-screen'), remote, { muted: true }); setOverlay('screen', null); });
+      call.on('close', () => { if (screenCall === call) { screenCall = null; setOverlay('screen', 'Screen share disconnected'); } });
+      return;
+    }
     mediaCall?.close();
     mediaCall = call;
     call.answer(localStream || undefined);
@@ -494,12 +531,14 @@ export function hostConsole(id) {
     });
     call.on('close', () => { if (mediaCall === call) { mediaCall = null; setOverlay('remote', 'Candidate video disconnected'); } });
   }
-  $('#v-cam').onclick = async () => {
-    if (!localStream) { if (await startCamera()) send({ t: 'recall' }); return; }
-    camOn = !camOn;
-    applyLocal();
-  };
-  $('#v-mic').onclick = () => { micOn = !micOn; applyLocal(); };
+  if (!external) {
+    $('#v-cam').onclick = async () => {
+      if (!localStream) { if (await startCamera()) send({ t: 'recall' }); return; }
+      camOn = !camOn;
+      applyLocal();
+    };
+    $('#v-mic').onclick = () => { micOn = !micOn; applyLocal(); };
+  }
   $('#v-retry').onclick = async () => { if (await startCamera()) send({ t: 'recall' }); };
   setOverlay('remote', 'The candidate\'s video appears here when they join');
 
@@ -509,6 +548,7 @@ export function hostConsole(id) {
       if (c !== conn) return;
       conn = null;
       live.camera = live.face = null;
+      live.screen = undefined;
       setOverlay('remote', 'Candidate disconnected');
       if (s.status === 'live') log('Candidate disconnected (closed or lost the page)', 'warn');
       renderStatus();
@@ -609,6 +649,15 @@ export function hostConsole(id) {
         renderStatus();
         break;
       }
+      case 'screen': {
+        const on = !!msg.on;
+        if (live.screen !== undefined && live.screen !== on) log(on ? 'Candidate is sharing the entire screen again' : `Candidate stopped sharing the screen`, on ? 'good' : 'bad');
+        else if (on) log('Candidate is sharing the entire screen', 'good');
+        live.screen = on;
+        setOverlay('screen', on ? null : 'The candidate stopped sharing their screen');
+        renderStatus();
+        break;
+      }
       case 'mic':
         log(msg.on ? 'Candidate unmuted the microphone' : 'Candidate muted the microphone', msg.on ? '' : 'warn');
         live.mic = !!msg.on;
@@ -694,7 +743,7 @@ export function hostConsole(id) {
     if (s.current >= 0) renderDeadline();
   }, 1000);
   window.addEventListener('beforeunload', e => { saveNow(); if (s.status === 'live') { e.preventDefault(); e.returnValue = ''; } });
-  startCamera();
+  if (!external) startCamera();
   if (s.candidateNotes) $('#h-cnotes').textContent = s.candidateNotes;
 
   renderPlan();

@@ -20,9 +20,28 @@ export async function acquire({ audio = true } = {}) {
     const error =
       name === 'NotAllowedError' ? 'Camera access was blocked. Click the camera icon in the address bar, allow the camera and microphone, then try again.'
         : name === 'NotFoundError' ? 'No camera was found. Connect a webcam and try again.'
-          : name === 'NotReadableError' ? 'The camera is in use by another app (Teams, Zoom…). Close it there and try again.'
+          : name === 'NotReadableError' ? 'Your camera is busy in another app (Teams, Zoom…) and this computer does not let two apps share it. Turn your camera off in that app, then try again: the interviewer will still see you here.'
             : `Could not start the camera (${name || e}).`;
     return { stream: null, error };
+  }
+}
+
+/** Asks the candidate to share their entire screen and checks that they did (not a window or a tab). */
+export async function acquireScreen() {
+  if (!navigator.mediaDevices?.getDisplayMedia) return { stream: null, error: 'This browser cannot share the screen. Use Chrome, Edge or Firefox on a computer.' };
+  try {
+    const stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { displaySurface: 'monitor', frameRate: { ideal: 8, max: 15 } }, audio: false,
+      monitorTypeSurfaces: 'include', selfBrowserSurface: 'exclude', surfaceSwitching: 'exclude',
+    });
+    const surface = stream.getVideoTracks()[0]?.getSettings().displaySurface;
+    if (surface && surface !== 'monitor') {
+      stream.getTracks().forEach(t => t.stop());
+      return { stream: null, error: 'Please choose "Entire screen", not a window or a tab.' };
+    }
+    return { stream, error: null };
+  } catch (e) {
+    return { stream: null, error: e?.name === 'NotAllowedError' ? 'Screen sharing was cancelled. It is required for this interview.' : `Could not share the screen (${e?.name || e}).` };
   }
 }
 
@@ -64,7 +83,7 @@ export function replaceTracks(call, stream) {
  * The video panel: a large remote tile, a small self-view, and controls.
  * opts: { remoteLabel, selfLabel, canToggleCamera, canToggleMic }
  */
-export function videoPanelHtml({ remoteLabel, selfLabel = 'You', canToggleCamera, canToggleMic, note = '' }) {
+export function videoPanelHtml({ remoteLabel, selfLabel = 'You', canToggleCamera, canToggleMic, note = '', selfView = true, cameraLabel = true }) {
   return `
     <div class="video-panel">
       <div class="v-tile v-remote">
@@ -72,14 +91,14 @@ export function videoPanelHtml({ remoteLabel, selfLabel = 'You', canToggleCamera
         <div class="v-overlay" id="v-remote-ov"><div class="v-avatar">👤</div><div id="v-remote-msg">Waiting for video…</div></div>
         <span class="v-name">${remoteLabel}</span>
         <span class="v-badges" id="v-badges"></span>
-        <div class="v-tile v-self">
+        ${selfView ? `<div class="v-tile v-self">
           <video id="v-local" autoplay playsinline muted></video>
           <div class="v-overlay small" id="v-local-ov"><div id="v-local-msg">Camera off</div></div>
           <span class="v-name small">${selfLabel}</span>
-        </div>
+        </div>` : ''}
       </div>
       <div class="v-controls">
-        ${canToggleCamera ? '<button class="v-btn" id="v-cam" aria-pressed="true">📷 Camera on</button>' : '<span class="v-lock">📷 Camera stays on</span>'}
+        ${canToggleCamera ? '<button class="v-btn" id="v-cam" aria-pressed="true">📷 Camera on</button>' : cameraLabel ? '<span class="v-lock">📷 Camera stays on</span>' : ''}
         ${canToggleMic ? '<button class="v-btn" id="v-mic" aria-pressed="true">🎙 Mic on</button>' : ''}
         <button class="v-btn hidden" id="v-retry">Turn camera on</button>
         <span class="faint" id="v-note">${note}</span>

@@ -9,7 +9,7 @@ import {
   $, $$, app, closeModal, debounce, duration, editor, esc, modal, now, peerOptions, randomId, requirePeer, store,
   tabs, toast, topbar, warningsText,
 } from './util.js';
-import { acquire, attach, audioTrack, cameraLive, monitorFace, replaceTracks, setOverlay, videoPanelHtml, videoTrack } from './media.js';
+import { acquire, acquireScreen, attach, audioTrack, cameraLive, monitorFace, replaceTracks, setOverlay, videoPanelHtml, videoTrack } from './media.js';
 import { Whiteboard } from './whiteboard.js';
 
 export function candidateRoom(roomId) {
@@ -43,6 +43,13 @@ export function candidateRoom(roomId) {
   let stopFace = null;
   let camWatch = 0;
   let camOffReported = false;
+  let screenStream = null;
+  let screenCall = null;
+  let screenOffReported = false;
+  // Rules pause while the browser's own camera or screen picker is open (those dialogs take focus)
+  let pausedUntil = 0;
+  const pauseGuards = (ms = 1500) => (pausedUntil = Math.max(pausedUntil, now() + ms));
+  const external = () => rules.video === 'external';
   const messages = [];
   const send = msg => conn?.open && conn.send(msg);
   const fsSupported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
@@ -166,7 +173,11 @@ export function candidateRoom(roomId) {
   // ---- lobby
   async function ensureCamera(force = false) {
     if (!force && cameraLive(stream)) return { ok: true };
-    const r = await acquire();
+    pauseGuards(60_000);
+    // On Teams / Zoom / Meet the sound goes through that app, so this room only needs the camera
+    const r = await acquire({ audio: !external() });
+    pausedUntil = 0;
+    pauseGuards();
     if (!r.stream) return { ok: false, error: r.error };
     stream?.getTracks().forEach(t => t.stop());
     stream = r.stream;
@@ -175,10 +186,45 @@ export function candidateRoom(roomId) {
     videoTrack(stream)?.addEventListener('ended', () => cameraOff('the camera was disconnected or camera permission was removed'));
     return { ok: true, noMic: r.noMic };
   }
+  async function ensureScreen() {
+    if (screenStream && videoTrack(screenStream)?.readyState === 'live') return { ok: true };
+    pauseGuards(120_000);
+    const r = await acquireScreen();
+    pausedUntil = 0;
+    pauseGuards(2500);
+    if (!r.stream) return { ok: false, error: r.error };
+    screenStream = r.stream;
+    videoTrack(screenStream).addEventListener('ended', () => screenOff());
+    return { ok: true };
+  }
+  function startScreenCall() {
+    if (!rules.screenShare || !screenStream || !peer || !conn?.open || me.terminated || me.ended) return;
+    screenCall?.close();
+    screenCall = peer.call(roomId, screenStream, { metadata: { kind: 'screen' } });
+    send({ t: 'screen', on: true });
+  }
+  function screenOff() {
+    if (!me.started || me.terminated || me.ended || !rules.screenShare) return;
+    if (!screenOffReported) { screenOffReported = true; send({ t: 'screen', on: false }); }
+    if ($('#modal-root .modal')) return;
+    const m = modal(`<div class="big-icon">🖥</div><h2>Screen sharing stopped</h2>
+      <p>This interview requires sharing your <b>entire screen</b>. Share it again to continue; the interviewer has been notified.</p>
+      <p class="banner bad hidden" id="m-scrorr" style="text-align:left"></p>
+      <button class="btn primary big" id="m-scr">Share entire screen</button>`, 'bad');
+    $('#m-scr', m).onclick = async () => {
+      const r = await ensureScreen();
+      if (!r.ok) { $('#m-scrorr', m).textContent = r.error; $('#m-scrorr', m).classList.remove('hidden'); return; }
+      screenOffReported = false;
+      startScreenCall();
+      closeModal();
+      await enterFullscreen();
+    };
+  }
   function startCall() {
     if (!stream || !peer || !conn?.open || me.terminated || me.ended) return;
+    startScreenCall();
     call?.close();
-    const c = peer.call(roomId, stream);
+    const c = peer.call(roomId, stream, { metadata: { kind: 'camera' } });
     call = c;
     c.on('stream', remote => { attach($('#v-remote'), remote); setOverlay('remote', remoteCam ? null : "The interviewer's camera is off"); });
     c.on('close', () => { if (call === c) setOverlay('remote', 'Interviewer video disconnected'); });
@@ -188,7 +234,9 @@ export function candidateRoom(roomId) {
     stopFace?.();
     clearInterval(camWatch);
     call?.close();
+    screenCall?.close();
     stream?.getTracks().forEach(t => t.stop());
+    screenStream?.getTracks().forEach(t => t.stop());
   }
   function cameraOff(reason) {
     if (!me.started || me.terminated || me.ended || $('#modal-root .modal')) return;
@@ -223,7 +271,7 @@ export function candidateRoom(roomId) {
     setOverlay('local', cameraLive(stream) ? null : 'Camera off');
     setOverlay('remote', 'Connecting to the interviewer…');
     renderMic();
-    $('#v-mic').onclick = () => {
+    if ($('#v-mic')) $('#v-mic').onclick = () => {
       micOn = !micOn;
       const a = audioTrack(stream);
       if (a) a.enabled = micOn;
@@ -231,7 +279,11 @@ export function candidateRoom(roomId) {
       send({ t: 'mic', on: micOn });
     };
     clearInterval(camWatch);
-    camWatch = setInterval(() => { if (!cameraLive(stream)) cameraOff('the camera stopped sending video'); }, 2000);
+    camWatch = setInterval(() => {
+      if (!cameraLive(stream)) cameraOff('the camera stopped sending video');
+      else if (rules.screenShare && videoTrack(screenStream)?.readyState !== 'live') screenOff();
+    }, 2000);
+    if (external()) makeDraggable($('#c-pip'));
     stopFace?.();
     stopFace = monitorFace($('#v-local'), (state, count) => {
       send({ t: 'face', state, count });
@@ -262,17 +314,30 @@ export function candidateRoom(roomId) {
             <div class="v-tile lobby-preview"><video id="c-preview" autoplay playsinline muted></video>
               <div class="v-overlay" id="v-prev-ov"><div class="v-avatar">📷</div><div id="v-prev-msg">Camera off</div></div></div>
             <div>
-              <b>Camera and microphone</b>
-              <p class="faint" style="margin:4px 0 10px">This interview is a video call. Your camera stays on for the whole interview and cannot be turned off; you can mute your microphone.</p>
-              <button id="c-cam-on" class="btn">Turn on camera and microphone</button>
+              <b>${external() ? 'Camera' : 'Camera and microphone'}</b>
+              <p class="faint" style="margin:4px 0 10px">${external()
+                ? 'Stay on your Teams / Zoom / Meet call for sound. This page also uses your camera and shows it in a corner of the screen, so it is visible when you share your screen. It stays on for the whole interview.'
+                : 'This interview is a video call. Your camera stays on for the whole interview and cannot be turned off; you can mute your microphone.'}</p>
+              <button id="c-cam-on" class="btn">${external() ? 'Turn on camera' : 'Turn on camera and microphone'}</button>
               <p id="c-cam-err" class="banner bad hidden" style="margin-top:10px"></p>
             </div>
           </div>
+          ${external() ? `<div class="banner info">On your Teams / Zoom / Meet call, <b>share your entire screen</b> (not a window) before you start, so the interviewer sees this page and your camera in the corner.</div>` : ''}
+          ${rules.screenShare ? `<div class="lobby-step"><div><b>Share your entire screen with this room</b><p class="faint" style="margin:4px 0 0">The interviewer watches your whole screen live. Choose <b>Entire screen</b> in the browser's picker.</p></div>
+            <button id="c-scr-on" class="btn">Share entire screen</button></div><p id="c-scr-err" class="banner bad hidden"></p>` : ''}
           <label class="check"><input id="c-agree" type="checkbox" /> <span>I understand the rules and I'm ready to start.</span></label>
           <button id="c-start" class="btn primary big" disabled>${rules.fullscreen && fsSupported ? 'Enter full screen and start' : 'Start the interview'}</button>
         </div>
       </main>`;
-    const check = () => ($('#c-start').disabled = !$('#c-agree').checked || !$('#c-name').value.trim() || !cameraLive(stream));
+    const screenOk = () => !rules.screenShare || videoTrack(screenStream)?.readyState === 'live';
+    const check = () => ($('#c-start').disabled = !$('#c-agree').checked || !$('#c-name').value.trim() || !cameraLive(stream) || !screenOk());
+    if (rules.screenShare) $('#c-scr-on').onclick = async () => {
+      const r = await ensureScreen();
+      $('#c-scr-err').classList.toggle('hidden', r.ok);
+      if (!r.ok) $('#c-scr-err').textContent = r.error;
+      else { $('#c-scr-on').textContent = '✓ Sharing entire screen'; $('#c-scr-on').disabled = true; }
+      check();
+    };
     $('#c-agree').onchange = check;
     $('#c-name').oninput = check;
     const camOn = async () => {
@@ -283,7 +348,7 @@ export function candidateRoom(roomId) {
       if (!r.ok) { $('#c-cam-err').textContent = r.error; check(); return; }
       attach($('#c-preview'), stream, { muted: true });
       $('#v-prev-ov').classList.add('hidden');
-      $('#c-cam-on').textContent = r.noMic ? '✓ Camera on (no microphone found)' : '✓ Camera and microphone on';
+      $('#c-cam-on').textContent = external() ? '✓ Camera on' : r.noMic ? '✓ Camera on (no microphone found)' : '✓ Camera and microphone on';
       $('#c-cam-on').disabled = true;
       check();
     };
@@ -292,6 +357,7 @@ export function candidateRoom(roomId) {
     check();
     $('#c-start').onclick = async () => {
       if (!cameraLive(stream)) return toast('Turn on your camera to start.');
+      if (rules.screenShare && videoTrack(screenStream)?.readyState !== 'live') return toast('Share your entire screen to start.');
       me.name = $('#c-name').value.trim().slice(0, 80);
       me.started = true;
       saveNow();
@@ -307,7 +373,7 @@ export function candidateRoom(roomId) {
       topbar(`<span class="pill dark hide-sm">${esc(title)}</span><span id="c-deadline" class="pill hidden"></span><span id="c-integrity" class="pill"></span><span id="c-conn" class="pill ok"><span class="dot live"></span>Connected</span>`) +
       `<main class="candidate-ws">
         <section class="panel scroll">
-          ${videoPanelHtml({ remoteLabel: 'Interviewer', canToggleCamera: false, canToggleMic: true })}
+          ${external() ? '' : videoPanelHtml({ remoteLabel: 'Interviewer', canToggleCamera: false, canToggleMic: true })}
           <div id="c-facewarn" class="banner warn hidden" style="margin:8px 0 0"></div>
           <div class="eyebrow" id="c-qlabel" style="margin-top:14px">Waiting</div>
           <div class="question-title" id="c-qtitle">Your interviewer will send the first question in a moment.</div>
@@ -335,7 +401,10 @@ export function candidateRoom(roomId) {
             <textarea id="c-notes" class="input notes" placeholder="Your notes…">${esc(me.notes || '')}</textarea>
           </div>
         </section>
-      </main>`;
+      </main>
+      ${external() ? `<div class="pip" id="c-pip" title="Drag to move"><video id="v-local" autoplay playsinline muted></video>
+        <div class="v-overlay small hidden" id="v-local-ov"><div id="v-local-msg">Camera off</div></div>
+        <span class="v-name small">You · camera stays on</span></div>` : ''}`;
     cm = editor($('#c-editor'), {
       value: '', mode: 'text/plain', readOnly: 'nocursor',
       extraKeys: { Tab: c => c.replaceSelection('    '), 'Ctrl-Enter': () => run(), 'Cmd-Enter': () => run() },
@@ -398,6 +467,8 @@ export function candidateRoom(roomId) {
     // After a reload the camera starts again without a new prompt (permission is remembered)
     if (cameraLive(stream)) startVideoPanel();
     else ensureCamera().then(r => { startVideoPanel(); if (r.ok) startCall(); else cameraOff('the camera could not start after a reload'); });
+    // A page reload ends any screen share; ask for it again
+    if (rules.screenShare && videoTrack(screenStream)?.readyState !== 'live') setTimeout(screenOff, 1500);
   }
 
   const fixedLang = () => current?.q.language || null;
@@ -504,7 +575,7 @@ export function candidateRoom(roomId) {
   const status = () => send({ t: 'status', visible: document.visibilityState === 'visible', focused: document.hasFocus(), fullscreen: rules.fullscreen ? isFullscreen() : null });
   function violation(reason) {
     status();
-    if (!armed || me.terminated || me.ended) return;
+    if (!armed || me.terminated || me.ended || now() < pausedUntil) return;
     const t = now();
     if (t - lastViolation < 2000) return; // blur + hidden + leaving full screen from one switch count once
     lastViolation = t;
@@ -578,6 +649,19 @@ export function candidateRoom(roomId) {
     document.removeEventListener('contextmenu', block);
     document.removeEventListener('copy', onCopy);
     window.removeEventListener('beforeunload', onUnload);
+  }
+
+  function makeDraggable(el) {
+    if (!el) return;
+    let start = null;
+    el.addEventListener('pointerdown', e => { start = { x: e.clientX, y: e.clientY, left: el.offsetLeft, top: el.offsetTop }; el.setPointerCapture(e.pointerId); });
+    el.addEventListener('pointermove', e => {
+      if (!start) return;
+      const left = Math.min(window.innerWidth - el.offsetWidth - 8, Math.max(8, start.left + e.clientX - start.x));
+      const top = Math.min(window.innerHeight - el.offsetHeight - 8, Math.max(8, start.top + e.clientY - start.y));
+      Object.assign(el.style, { left: left + 'px', top: top + 'px', right: 'auto', bottom: 'auto' });
+    });
+    el.addEventListener('pointerup', () => (start = null));
   }
 
   if (me.started) {
