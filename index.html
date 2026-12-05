@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hamid Iqbal Khan · Senior Software Engineer &amp; Technical Lead</title>
-<meta name="description" content="Portfolio of Hamid Iqbal Khan — Senior Software Engineer and Technical Lead specialising in Java, Spring Boot, microservices and Google Cloud.">
+<meta name="description" content="Portfolio of Hamid Iqbal Khan — Senior Software Engineer and Technical Lead specialising in Java, Spring Boot, microservices, AWS and Google Cloud.">
 <meta property="og:title" content="Hamid Iqbal Khan · Senior Software Engineer &amp; Technical Lead">
 <meta property="og:image" content="https://hamid-iqbal-khan.github.io/hamid.jpg">
-<meta property="og:description" content="Senior Software Engineer &amp; Technical Lead — Java, Spring Boot, microservices and Google Cloud.">
+<meta property="og:description" content="Senior Software Engineer &amp; Technical Lead — Java, Spring Boot, microservices, AWS and Google Cloud.">
 <link rel="icon" href="hamid.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -97,11 +97,17 @@
   .card p{font-size:15px;color:var(--mute);flex:1}
   .card .tags{margin-top:18px}
 
-  /* skills */
-  .skills{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:40px}
-  .skills h5{font-family:var(--mono);font-size:12px;font-weight:500;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);margin-bottom:16px}
-  .skills ul{list-style:none;display:grid;gap:8px}
-  .skills li{border-bottom:1px dashed var(--line);padding-bottom:8px}
+  /* stack */
+  .stack{border-top:1px solid var(--line)}
+  .stack-row{display:grid;grid-template-columns:260px 1fr;gap:32px;padding:26px 0;border-bottom:1px solid var(--line);align-items:start}
+  .stack-row h5{font-family:var(--mono);font-size:12px;font-weight:500;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);padding-top:9px}
+  .stack-row h5 span{display:block;margin-top:6px;color:var(--mute);text-transform:none;letter-spacing:0;font-family:var(--sans);font-size:14px}
+  .chips{display:flex;flex-wrap:wrap;gap:10px}
+  .chip{padding:8px 16px;border:1px solid var(--line);border-radius:999px;font-size:15px;color:var(--ink)}
+  .chip.core{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:500}
+  .chip.soft{color:var(--mute)}
+  .stack-note{margin-top:20px;font-family:var(--mono);font-size:12px;color:var(--mute);display:flex;align-items:center;gap:10px}
+  .stack-note i{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--accent)}
 
   /* contact */
   .contact{text-align:left}
@@ -117,7 +123,7 @@
 
   @media (max-width:760px){
     nav ul{gap:16px}
-    nav ul li:nth-child(1),nav ul li:nth-child(3){display:none}
+    nav ul li:nth-child(2),nav ul li:nth-child(3){display:none}
     .hero{padding:80px 0 64px}
     section{padding:64px 0}
     .feat{grid-template-columns:1fr;padding:28px;gap:24px}
@@ -125,6 +131,9 @@
     .hero-grid{grid-template-columns:1fr;gap:40px}
     .portrait{width:180px;height:180px;order:-1;margin-left:14px}
     .portrait .badge{display:none}
+    .stack-row{grid-template-columns:1fr;gap:14px;padding:22px 0}
+    .stack-row h5{padding-top:0}
+    .chip{font-size:14px;padding:7px 14px}
   }
 </style>
 </head>
@@ -134,9 +143,9 @@
   <div class="wrap">
     <a class="logo" href="#top">Hamid Iqbal Khan<b>.</b></a>
     <ul>
+      <li><a href="#stack">Stack</a></li>
       <li><a href="#work">Work</a></li>
       <li><a href="#projects">Projects</a></li>
-      <li><a href="#skills">Skills</a></li>
       <li><a href="#contact">Contact</a></li>
     </ul>
   </div>
@@ -162,9 +171,25 @@
   </div>
 </header>
 
+<section id="stack">
+  <div class="wrap">
+    <div class="sec-head reveal"><span class="num">01</span><h2>Tech stack</h2></div>
+    <div class="stack reveal">
+      <div class="stack-row"><h5>Backend<span>Core expertise</span></h5><div class="chips"><span class="chip core">Java</span><span class="chip core">Spring Boot</span><span class="chip">Spring Cloud</span><span class="chip">Spring Security &amp; JWT</span><span class="chip">Spring Data JPA</span><span class="chip">Hibernate</span><span class="chip">JDBC</span><span class="chip">REST APIs</span><span class="chip">OpenAPI / Swagger</span><span class="chip">Maven</span></div></div>
+      <div class="stack-row"><h5>Architecture<span>Design &amp; scale</span></h5><div class="chips"><span class="chip core">Microservices</span><span class="chip core">System design</span><span class="chip">API Gateway</span><span class="chip">Service discovery (Eureka)</span><span class="chip">Domain-driven design</span><span class="chip">Clean architecture</span></div></div>
+      <div class="stack-row"><h5>Databases<span>Data &amp; migrations</span></h5><div class="chips"><span class="chip core">MySQL</span><span class="chip core">PostgreSQL</span><span class="chip">Google Cloud SQL</span><span class="chip">Flyway</span></div></div>
+      <div class="stack-row"><h5>Cloud &amp; DevOps<span>Build, ship, run</span></h5><div class="chips"><span class="chip core">AWS</span><span class="chip core">Google Cloud</span><span class="chip core">CI/CD pipelines</span><span class="chip">Docker</span><span class="chip">Cloud Run</span><span class="chip">GitHub Actions</span><span class="chip">Secret Manager</span><span class="chip">Artifact Registry</span></div></div>
+      <div class="stack-row"><h5>Leadership<span>People &amp; process</span></h5><div class="chips"><span class="chip core">Team management</span><span class="chip core">Technical leadership</span><span class="chip">Technical interviewing &amp; hiring</span><span class="chip">Code reviews</span><span class="chip">Engineering standards</span></div></div>
+      <div class="stack-row"><h5>Frontend<span>Working knowledge</span></h5><div class="chips"><span class="chip soft">HTML</span><span class="chip soft">CSS</span><span class="chip soft">Bootstrap</span></div></div>
+      <div class="stack-row"><h5>Mobile<span>Side projects</span></h5><div class="chips"><span class="chip soft">Kotlin</span><span class="chip soft">Jetpack Compose</span><span class="chip soft">Room</span></div></div>
+    </div>
+    <p class="stack-note reveal"><i></i>Highlighted = primary, day-to-day stack</p>
+  </div>
+</section>
+
 <section id="work">
   <div class="wrap">
-    <div class="sec-head reveal"><span class="num">01</span><h2>Featured work</h2></div>
+    <div class="sec-head reveal"><span class="num">02</span><h2>Featured work</h2></div>
     <div class="featured">
 
       <article class="feat reveal">
@@ -237,7 +262,7 @@
 
 <section id="projects">
   <div class="wrap">
-    <div class="sec-head reveal"><span class="num">02</span><h2>More projects</h2></div>
+    <div class="sec-head reveal"><span class="num">03</span><h2>More projects</h2></div>
     <div class="grid">
 
       <a class="card reveal" href="https://github.com/Hamid-Iqbal-Khan/enterprise-microservices" target="_blank" rel="noopener">
@@ -296,18 +321,6 @@
         <div class="tags"><span class="tag">Java</span><span class="tag">OOP</span></div>
       </a>
 
-    </div>
-  </div>
-</section>
-
-<section id="skills">
-  <div class="wrap">
-    <div class="sec-head reveal"><span class="num">03</span><h2>Toolkit</h2></div>
-    <div class="skills reveal">
-      <div><h5>Backend</h5><ul><li>Java 21</li><li>Spring Boot</li><li>Spring Cloud &amp; Eureka</li><li>Spring Security / JWT</li><li>JPA, Hibernate, JDBC</li></ul></div>
-      <div><h5>Data &amp; Cloud</h5><ul><li>PostgreSQL</li><li>Flyway</li><li>Google Cloud Run</li><li>Cloud SQL</li><li>Docker</li></ul></div>
-      <div><h5>Architecture &amp; Leadership</h5><ul><li>System design</li><li>Technical leadership</li><li>Code reviews &amp; standards</li><li>Kotlin &amp; Android</li></ul></div>
-      <div><h5>Practices</h5><ul><li>Microservice architecture</li><li>Domain-driven design</li><li>REST &amp; OpenAPI</li><li>CI with GitHub Actions</li><li>Privacy by default</li></ul></div>
     </div>
   </div>
 </section>
