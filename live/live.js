@@ -31,16 +31,19 @@ const FEATURES = [
   ['📋', 'Scorecard and report', 'Per-question stars and notes, a five-area rubric, a hire recommendation and an HTML report with code, output and whiteboard.'],
 ];
 
+// On techinterviewroom.com the room lives at /live/ next to the app; on techinterviewroom.online it is the whole site.
+const PRACTICE_URL = location.pathname.includes('/live/') ? '../' : 'https://techinterviewroom.com/';
+
 function landing() {
   app().innerHTML =
-    topbar(`<a class="pill dark" href="../">← Practice app</a>`) +
+    topbar(`<a class="pill dark" href="${PRACTICE_URL}">← Practice questions</a>`) +
     `<main class="page" style="max-width:1000px">
       <div class="eyebrow">Live interview room</div>
       <h1>Run technical interviews live: code, SQL and system design, with screen protection.</h1>
       <p class="lead">Share one link. Push questions, watch the candidate code and draw in real time, and know the moment they leave the screen.</p>
       <div class="grid2">
         <a class="card role-card" href="#host"><div class="icon">🧑‍💼</div><h2>I'm the interviewer</h2>
-          <p class="muted">Build a plan from 223 questions (concepts, coding, SQL, system design) or your own, create the room and share the link.</p>
+          <p class="muted">Build a plan from the question bank (backend, frontend, coding, SQL, system design) or your own, create the room and share the link.</p>
           <span class="btn primary">Create an interview room →</span></a>
         <div class="card role-card" style="cursor:default"><div class="icon">👩‍💻</div><h2>I'm the candidate</h2>
           <p class="muted">Open the link your interviewer sent you, or paste it here.</p>
