@@ -1,44 +1,311 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
-    <title>Tech Interview Room · Java, Spring Boot, React & Vue interview questions</title>
-<meta name="description" content="The most frequently asked tech interview questions with detailed answers: Java, Spring Boot, microservices, cloud, SQL databases, system design, coding patterns, JavaScript, React, Vue and Angular. Practise with spaced repetition and run live interviews." />
-<link rel="canonical" href="https://techinterviewroom.com/" />
-<meta property="og:title" content="Tech Interview Room · Java, Spring Boot, React & Vue interview questions" />
-<meta property="og:description" content="The most frequently asked tech interview questions with detailed answers: Java, Spring Boot, microservices, cloud, SQL databases, system design, coding patterns, JavaScript, React, Vue and Angular. Practise with spaced repetition and run live interviews." />
-<meta property="og:url" content="https://techinterviewroom.com/" />
-<meta property="og:type" content="website" />
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hamid Iqbal Khan · Software Engineer</title>
+<meta name="description" content="Portfolio of Hamid Iqbal Khan — Java & Spring Boot backend engineer building products across web, cloud and Android.">
+<meta property="og:title" content="Hamid Iqbal Khan · Software Engineer">
+<meta property="og:description" content="Java, Spring Boot, microservices, Google Cloud, React and Kotlin projects.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0e0f0c; --panel:#16170f; --line:#2a2b22; --ink:#ecebe3; --mute:#9a998c;
+    --accent:#d4f36b; --accent-ink:#141508; --warm:#f0a35e;
+    --serif:'Fraunces',Georgia,serif; --sans:'Inter',system-ui,sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
 
-    <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
-    <style id="expo-reset">
-      /* These styles make the body full-height */
-      html,
-      body {
-        height: 100%;
-      }
-      /* These styles disable body scrolling if you are using <ScrollView> */
-      body {
-        overflow: hidden;
-      }
-      /* These styles make the root element full-height */
-      #root {
-        display: flex;
-        height: 100%;
-        flex: 1;
-      }
-    </style>
-  <link rel="icon" href="/favicon.ico" /></head>
+  /* nav */
+  nav{position:sticky;top:0;z-index:10;background:rgba(14,15,12,.85);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;justify-content:space-between;align-items:center;height:60px}
+  .logo{font-family:var(--mono);font-size:14px;text-decoration:none;letter-spacing:.02em}
+  .logo b{color:var(--accent);font-weight:500}
+  nav ul{display:flex;gap:28px;list-style:none}
+  nav ul a{text-decoration:none;font-size:14px;color:var(--mute);transition:color .2s}
+  nav ul a:hover{color:var(--ink)}
 
-  <body>
-    <!-- Use static rendering with Expo Router to support running without JavaScript. -->
-    <noscript>
-      You need to enable JavaScript to run this app.
-    </noscript>
-    <!-- The root element for your Expo app. -->
-    <div id="root"></div>
-  <script src="/_expo/static/js/web/index-18ec0985ef43b1975d5dfd84eac17dc9.js" defer></script>
+  /* hero */
+  .hero{padding:120px 0 96px;border-bottom:1px solid var(--line)}
+  .eyebrow{font-family:var(--mono);font-size:13px;color:var(--accent);letter-spacing:.08em;text-transform:uppercase;margin-bottom:28px;display:flex;align-items:center;gap:10px}
+  .eyebrow::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(212,243,107,.15)}
+  h1{font-family:var(--serif);font-weight:500;font-size:clamp(44px,7.5vw,92px);line-height:1.02;letter-spacing:-.025em;max-width:14ch}
+  h1 em{font-style:italic;color:var(--accent)}
+  .lede{margin-top:32px;max-width:58ch;color:var(--mute);font-size:19px}
+  .lede strong{color:var(--ink);font-weight:500}
+  .cta{margin-top:44px;display:flex;gap:14px;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:13px 22px;border-radius:999px;font-size:15px;font-weight:500;text-decoration:none;transition:transform .15s,background .2s,border-color .2s}
+  .btn:hover{transform:translateY(-2px)}
+  .btn.primary{background:var(--accent);color:var(--accent-ink)}
+  .btn.ghost{border:1px solid var(--line)}
+  .btn.ghost:hover{border-color:var(--mute)}
+
+  /* sections */
+  section{padding:96px 0;border-bottom:1px solid var(--line)}
+  .sec-head{display:flex;align-items:baseline;gap:18px;margin-bottom:48px}
+  .sec-head .num{font-family:var(--mono);font-size:13px;color:var(--mute)}
+  h2{font-family:var(--serif);font-weight:500;font-size:clamp(32px,4.5vw,48px);letter-spacing:-.02em}
+
+  /* featured */
+  .featured{display:grid;gap:20px}
+  .feat{display:grid;grid-template-columns:1.1fr 1fr;gap:40px;padding:40px;background:var(--panel);border:1px solid var(--line);border-radius:20px;transition:border-color .25s}
+  .feat:hover{border-color:#44463a}
+  .feat .kind{font-family:var(--mono);font-size:12px;color:var(--warm);text-transform:uppercase;letter-spacing:.08em}
+  .feat h3{font-family:var(--serif);font-weight:500;font-size:34px;letter-spacing:-.015em;margin:10px 0 14px;line-height:1.1}
+  .feat p{color:var(--mute)}
+  .feat ul{list-style:none;display:grid;gap:10px;align-content:start;font-size:15px}
+  .feat li{padding-left:22px;position:relative}
+  .feat li::before{content:"→";position:absolute;left:0;color:var(--accent)}
+  .links{margin-top:24px;display:flex;gap:18px;flex-wrap:wrap}
+  .links a{font-family:var(--mono);font-size:13px;text-decoration:none;border-bottom:1px solid var(--accent);padding-bottom:2px;color:var(--ink)}
+  .links a:hover{color:var(--accent)}
+  .tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+  .tag{font-family:var(--mono);font-size:12px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;color:var(--mute)}
+
+  /* project grid */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+  .card{display:flex;flex-direction:column;padding:28px;border:1px solid var(--line);border-radius:16px;text-decoration:none;transition:border-color .2s,transform .2s,background .2s}
+  .card:hover{border-color:var(--accent);transform:translateY(-3px);background:var(--panel)}
+  .card .top{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:12px;color:var(--mute)}
+  .card .arrow{transition:transform .2s;color:var(--accent)}
+  .card:hover .arrow{transform:translate(3px,-3px)}
+  .card h4{font-size:19px;font-weight:600;margin:18px 0 8px;letter-spacing:-.01em}
+  .card p{font-size:15px;color:var(--mute);flex:1}
+  .card .tags{margin-top:18px}
+
+  /* skills */
+  .skills{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:40px}
+  .skills h5{font-family:var(--mono);font-size:12px;font-weight:500;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);margin-bottom:16px}
+  .skills ul{list-style:none;display:grid;gap:8px}
+  .skills li{border-bottom:1px dashed var(--line);padding-bottom:8px}
+
+  /* contact */
+  .contact{text-align:left}
+  .contact h2{font-size:clamp(40px,6vw,72px);max-width:16ch;line-height:1.05}
+  .contact h2 em{color:var(--accent)}
+  .contact .cta{margin-top:40px}
+  footer{padding:32px 0;font-family:var(--mono);font-size:12px;color:var(--mute)}
+  footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+
+  .reveal{opacity:0;transform:translateY(16px);transition:opacity .7s ease,transform .7s ease}
+  .reveal.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
+
+  @media (max-width:760px){
+    nav ul{gap:16px}
+    nav ul li:nth-child(3){display:none}
+    .hero{padding:80px 0 64px}
+    section{padding:64px 0}
+    .feat{grid-template-columns:1fr;padding:28px;gap:24px}
+    .feat h3{font-size:28px}
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="logo" href="#top">hamid<b>.</b>iqbal<b>.</b>khan</a>
+    <ul>
+      <li><a href="#work">Work</a></li>
+      <li><a href="#projects">Projects</a></li>
+      <li><a href="#skills">Skills</a></li>
+      <li><a href="#contact">Contact</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div class="eyebrow">Software Engineer</div>
+    <h1>I build backends that <em>ship</em> — and the apps on top of them.</h1>
+    <p class="lede">I'm <strong>Hamid Iqbal Khan</strong>, a Java &amp; Spring Boot engineer working across <strong>microservices, Google Cloud, React and Android</strong>. I run Tech Interview Room, an interview-prep platform, and build products from API to app store.</p>
+    <div class="cta">
+      <a class="btn primary" href="#work">See my work ↓</a>
+      <a class="btn ghost" href="https://github.com/Hamid-Iqbal-Khan" target="_blank" rel="noopener">GitHub ↗</a>
+      <a class="btn ghost" href="https://www.linkedin.com/in/hamid-iqbal-khan" target="_blank" rel="noopener">LinkedIn ↗</a>
+    </div>
+  </div>
+</header>
+
+<section id="work">
+  <div class="wrap">
+    <div class="sec-head reveal"><span class="num">01</span><h2>Featured work</h2></div>
+    <div class="featured">
+
+      <article class="feat reveal">
+        <div>
+          <div class="kind">Live product · Web</div>
+          <h3>Tech Interview Room</h3>
+          <p>An interview-prep platform covering Java, Spring Boot, microservices, cloud, SQL, system design, coding patterns and front-end frameworks — plus a live, proctored coding interview room that runs code right in the browser.</p>
+          <div class="links">
+            <a href="https://techinterviewroom.com" target="_blank" rel="noopener">techinterviewroom.com ↗</a>
+            <a href="https://techinterviewroom.online" target="_blank" rel="noopener">Live room ↗</a>
+            <a href="https://techinterviewroom.org" target="_blank" rel="noopener">Study guides ↗</a>
+          </div>
+        </div>
+        <div>
+          <ul>
+            <li>Hundreds of curated questions with detailed answers and spaced repetition</li>
+            <li>Live interview room: peer-to-peer video, shared editor, whiteboard</li>
+            <li>In-browser code runners for Python (Pyodide) and SQL (sql.js / WebAssembly)</li>
+            <li>Three sites generated from one source repo and published by script</li>
+          </ul>
+          <div class="tags"><span class="tag">React</span><span class="tag">WebRTC</span><span class="tag">WebAssembly</span><span class="tag">CodeMirror</span><span class="tag">GitHub Pages</span></div>
+        </div>
+      </article>
+
+      <article class="feat reveal">
+        <div>
+          <div class="kind">Live product · Web &amp; mobile</div>
+          <h3>Offema</h3>
+          <p>A mobile-first offers and deals discovery app for local and global offers, built on a clean, domain-driven architecture and shipped to web and native mobile from one codebase.</p>
+          <div class="links">
+            <a href="https://offema.com" target="_blank" rel="noopener">offema.com ↗</a>
+            <a href="https://github.com/Hamid-Iqbal-Khan/offema" target="_blank" rel="noopener">Source ↗</a>
+          </div>
+        </div>
+        <div>
+          <ul>
+            <li>Phone + OTP sign-in with a Firebase Auth adapter</li>
+            <li>Live geolocation with Haversine distance and a 5 km nearby radius</li>
+            <li>Nearby vs. global feeds, sorted by best offer</li>
+            <li>Location kept in memory only — never logged</li>
+          </ul>
+          <div class="tags"><span class="tag">React</span><span class="tag">TypeScript</span><span class="tag">Tailwind</span><span class="tag">Capacitor</span><span class="tag">Firebase</span></div>
+        </div>
+      </article>
+
+      <article class="feat reveal">
+        <div>
+          <div class="kind">Android app</div>
+          <h3>Family Tree</h3>
+          <p>An offline-first Android app for recording a family tree, with a visual tree canvas and privacy-controlled sharing between relatives. No network permission, no analytics.</p>
+          <div class="links">
+            <a href="https://github.com/Hamid-Iqbal-Khan/family-tree" target="_blank" rel="noopener">Source ↗</a>
+            <a href="https://github.com/Hamid-Iqbal-Khan/family-tree/releases/latest" target="_blank" rel="noopener">Download APK ↗</a>
+          </div>
+        </div>
+        <div>
+          <ul>
+            <li>Zoomable tree canvas with parent/child branches and spouse links</li>
+            <li>Per-profile export privacy: full details or redacted</li>
+            <li>JSON import that re-links relationships correctly</li>
+            <li>CI on every push builds and releases a fresh APK</li>
+          </ul>
+          <div class="tags"><span class="tag">Kotlin</span><span class="tag">Jetpack Compose</span><span class="tag">Room</span><span class="tag">GitHub Actions</span></div>
+        </div>
+      </article>
+
+    </div>
+  </div>
+</section>
+
+<section id="projects">
+  <div class="wrap">
+    <div class="sec-head reveal"><span class="num">02</span><h2>More projects</h2></div>
+    <div class="grid">
+
+      <a class="card reveal" href="https://github.com/Hamid-Iqbal-Khan/enterprise-microservices" target="_blank" rel="noopener">
+        <div class="top"><span>Java · Spring Cloud</span><span class="arrow">↗</span></div>
+        <h4>Enterprise Microservices</h4>
+        <p>Eureka discovery, an API gateway, and user, order and payment services that validate each other across service boundaries.</p>
+        <div class="tags"><span class="tag">Java 21</span><span class="tag">Spring Boot 3</span><span class="tag">PostgreSQL</span></div>
+      </a>
+
+      <a class="card reveal" href="https://github.com/Hamid-Iqbal-Khan/spring-boot-app-with-cloud-sql" target="_blank" rel="noopener">
+        <div class="top"><span>Java · GCP</span><span class="arrow">↗</span></div>
+        <h4>Spring Boot + Cloud SQL</h4>
+        <p>REST API on Spring JDBC (no JPA) with Flyway migrations and Spotless, connected to Cloud SQL PostgreSQL and deployed on Cloud Run.</p>
+        <div class="tags"><span class="tag">Cloud Run</span><span class="tag">Flyway</span><span class="tag">JDBC</span></div>
+      </a>
+
+      <a class="card reveal" href="https://github.com/Hamid-Iqbal-Khan/service-dev" target="_blank" rel="noopener">
+        <div class="top"><span>Java · DevOps</span><span class="arrow">↗</span></div>
+        <h4>Service Dev on Cloud Run</h4>
+        <p>End-to-end deployment guide: Secret Manager, Artifact Registry, Docker, service accounts and Swagger on Google Cloud.</p>
+        <div class="tags"><span class="tag">Docker</span><span class="tag">Secret Manager</span><span class="tag">GCP</span></div>
+      </a>
+
+      <a class="card reveal" href="https://github.com/Hamid-Iqbal-Khan/advanced-order-management-system" target="_blank" rel="noopener">
+        <div class="top"><span>Java · REST API</span><span class="arrow">↗</span></div>
+        <h4>Order &amp; Inventory Management</h4>
+        <p>Orders, products and inventory with transactional consistency and a clean, layered design.</p>
+        <div class="tags"><span class="tag">Spring Data JPA</span><span class="tag">OpenAPI</span></div>
+      </a>
+
+      <a class="card reveal" href="https://github.com/Hamid-Iqbal-Khan/user-management-jwt" target="_blank" rel="noopener">
+        <div class="top"><span>Java · Security</span><span class="arrow">↗</span></div>
+        <h4>User Management with JWT</h4>
+        <p>Stateless JWT authentication with DTOs, validation and centralised exception handling — a reusable secure-API template.</p>
+        <div class="tags"><span class="tag">Spring Security</span><span class="tag">JWT</span></div>
+      </a>
+
+      <a class="card reveal" href="https://github.com/Hamid-Iqbal-Khan/employee-management" target="_blank" rel="noopener">
+        <div class="top"><span>Java · REST API</span><span class="arrow">↗</span></div>
+        <h4>Employee Management</h4>
+        <p>Dynamic search with JPA Specifications, pagination, sorting, caching and soft delete.</p>
+        <div class="tags"><span class="tag">Spring Boot 4</span><span class="tag">Spring Cache</span></div>
+      </a>
+
+      <a class="card reveal" href="https://github.com/Hamid-Iqbal-Khan/noor-bee" target="_blank" rel="noopener">
+        <div class="top"><span>Kotlin · Android</span><span class="arrow">↗</span></div>
+        <h4>Noor Bee</h4>
+        <p>An Islamic learning app for children, built for Android with AI features powered by Gemini.</p>
+        <div class="tags"><span class="tag">Kotlin</span><span class="tag">Gemini API</span></div>
+      </a>
+
+      <a class="card reveal" href="https://github.com/Hamid-Iqbal-Khan/quiz-console-app" target="_blank" rel="noopener">
+        <div class="top"><span>Java · Core</span><span class="arrow">↗</span></div>
+        <h4>Console Quiz App</h4>
+        <p>An interactive multiple-choice quiz demonstrating clean object-oriented design in Core Java.</p>
+        <div class="tags"><span class="tag">Java</span><span class="tag">OOP</span></div>
+      </a>
+
+    </div>
+  </div>
+</section>
+
+<section id="skills">
+  <div class="wrap">
+    <div class="sec-head reveal"><span class="num">03</span><h2>Toolkit</h2></div>
+    <div class="skills reveal">
+      <div><h5>Backend</h5><ul><li>Java 21</li><li>Spring Boot</li><li>Spring Cloud &amp; Eureka</li><li>Spring Security / JWT</li><li>JPA, Hibernate, JDBC</li></ul></div>
+      <div><h5>Data &amp; Cloud</h5><ul><li>PostgreSQL</li><li>Flyway</li><li>Google Cloud Run</li><li>Cloud SQL</li><li>Docker</li></ul></div>
+      <div><h5>Frontend &amp; Mobile</h5><ul><li>React &amp; TypeScript</li><li>Tailwind CSS</li><li>Capacitor</li><li>Kotlin &amp; Jetpack Compose</li><li>Room</li></ul></div>
+      <div><h5>Practices</h5><ul><li>Microservice architecture</li><li>Domain-driven design</li><li>REST &amp; OpenAPI</li><li>CI with GitHub Actions</li><li>Privacy by default</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section id="contact" class="contact">
+  <div class="wrap reveal">
+    <div class="sec-head"><span class="num">04</span></div>
+    <h2>Have a role or a project in mind? <em>Let's talk.</em></h2>
+    <div class="cta">
+      <a class="btn primary" href="https://www.linkedin.com/in/hamid-iqbal-khan" target="_blank" rel="noopener">Message me on LinkedIn ↗</a>
+      <a class="btn ghost" href="https://github.com/Hamid-Iqbal-Khan" target="_blank" rel="noopener">Follow on GitHub ↗</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>© <span id="yr"></span> Hamid Iqbal Khan</span>
+    <span>Hosted on GitHub Pages</span>
+  </div>
+</footer>
+
+<script>
+  document.getElementById('yr').textContent = new Date().getFullYear();
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), {threshold:.12});
+  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+</script>
 </body>
 </html>
